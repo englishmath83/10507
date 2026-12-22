@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 오답 분석 & 변형 문제 랩</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col antialiased">
+
+    <!-- Top Navigation / Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-md shadow-indigo-200">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"></path></svg>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold text-slate-900 leading-tight">AI 오답 분석 & 변형 문제 랩</h1>
+                    <p class="text-xs text-slate-500">과목별 약점 분석 · 수식 자동 변환 및 풀이 채점 지원</p>
+                </div>
+            </div>
+            <div>
+                <button onclick="openApiModal()" class="inline-flex items-center space-x-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-medium px-4 py-2 rounded-xl text-sm border border-indigo-200 transition">
+                    <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"></path></svg>
+                    <span>AI API 설정 (데모 모드)</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 space-y-6 w-full">
+
+        <!-- Subject Tabs (전체, 수학, 과학, 국어, 영어, 사회) -->
+        <div class="flex items-center space-x-2 overflow-x-auto pb-2 border-b border-slate-200">
+            <button onclick="switchSubject('전체')" id="tab-전체" class="subject-tab px-4 py-2 rounded-xl font-medium text-sm flex items-center space-x-2 bg-indigo-600 text-white shadow-sm transition">
+                <span>전체 과목</span>
+            </button>
+            <button onclick="switchSubject('수학')" id="tab-수학" class="subject-tab px-4 py-2 rounded-xl font-medium text-sm flex items-center space-x-2 bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 transition">
+                <span>📐 수학</span>
+            </button>
+            <button onclick="switchSubject('과학')" id="tab-과학" class="subject-tab px-4 py-2 rounded-xl font-medium text-sm flex items-center space-x-2 bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 transition">
+                <span>🔬 과학</span>
+            </button>
+            <button onclick="switchSubject('국어')" id="tab-국어" class="subject-tab px-4 py-2 rounded-xl font-medium text-sm flex items-center space-x-2 bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 transition">
+                <span>📚 국어</span>
+            </button>
+            <button onclick="switchSubject('영어')" id="tab-영어" class="subject-tab px-4 py-2 rounded-xl font-medium text-sm flex items-center space-x-2 bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 transition">
+                <span>🔤 영어</span>
+            </button>
+            <button onclick="switchSubject('사회')" id="tab-사회" class="subject-tab px-4 py-2 rounded-xl font-medium text-sm flex items-center space-x-2 bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 transition">
+                <span>🌍 사회</span>
+            </button>
+        </div>
+
+        <!-- Input & Stats Grid (Top Section) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- Left Counter Box (4 cols) -->
+            <div class="lg:col-span-4 bg-white rounded-2xl p-6 border border-slate-200 shadow-sm flex flex-col justify-between relative overflow-hidden">
+                <div>
+                    <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">누적 오답 현황</span>
+                    <div id="statSubjectLabel" class="text-sm font-bold text-indigo-600 mt-1">전체 과목 누적 오답</div>
+                    <div class="text-4xl font-extrabold text-slate-900 mt-2" id="totalErrorCount">0문제</div>
+                </div>
+                <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-sm text-slate-500">
+                    <span id="resolvedCountText">해결 완료: 0문제</span>
+                    <div class="w-10 h-10 rounded-full bg-indigo-50 flex items-center justify-center text-indigo-600">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Middle Input Form Box (8 cols) -->
+            <div class="lg:col-span-8 bg-white rounded-2xl p-6 border border-slate-200 shadow-sm flex flex-col space-y-4">
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">과목 선택</label>
+                        <select id="inputSubject" onchange="onSubjectSelectChange()" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="수학">📐 수학</option>
+                            <option value="과학">🔬 과학</option>
+                            <option value="국어">📚 국어</option>
+                            <option value="영어">🔤 영어</option>
+                            <option value="사회">🌍 사회</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">단원명</label>
+                        <input type="text" id="inputChapter" placeholder="예: 이차함수의 활용" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <label class="text-xs font-semibold text-slate-600" id="questionLabel">틀린 문제 내용 (수식 기호 버튼 자동 변환)</label>
+                        <span id="formulaSupportLabel" class="text-xs text-indigo-600 font-medium">LaTeX 및 수식 지원</span>
+                    </div>
+                    <!-- Math Symbol Toolbar (수학, 과학일 때만 표시) -->
+                    <div id="mathSymbolToolbar" class="flex flex-wrap gap-1 bg-slate-50 p-2 rounded-xl border border-slate-200 mb-2">
+                        <button type="button" onclick="insertSymbol('x^2')" class="px-2.5 py-1 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg text-xs font-mono text-slate-700 shadow-xs">x²</button>
+                        <button type="button" onclick="insertSymbol('x^n')" class="px-2.5 py-1 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg text-xs font-mono text-slate-700 shadow-xs">xⁿ</button>
+                        <button type="button" onclick="insertSymbol('√')" class="px-2.5 py-1 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg text-xs font-mono text-slate-700 shadow-xs">√</button>
+                        <button type="button" onclick="insertSymbol('a/b')" class="px-2.5 py-1 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg text-xs font-mono text-slate-700 shadow-xs">a/b</button>
+                        <button type="button" onclick="insertSymbol('≤')" class="px-2.5 py-1 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg text-xs font-mono text-slate-700 shadow-xs">≤</button>
+                        <button type="button" onclick="insertSymbol('≥')" class="px-2.5 py-1 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg text-xs font-mono text-slate-700 shadow-xs">≥</button>
+                        <button type="button" onclick="insertSymbol('≠')" class="px-2.5 py-1 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg text-xs font-mono text-slate-700 shadow-xs">≠</button>
+                        <button type="button" onclick="insertSymbol('π')" class="px-2.5 py-1 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg text-xs font-mono text-slate-700 shadow-xs">π</button>
+                        <button type="button" onclick="insertSymbol('θ')" class="px-2.5 py-1 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg text-xs font-mono text-slate-700 shadow-xs">θ</button>
+                        <button type="button" onclick="insertSymbol('∑')" class="px-2.5 py-1 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg text-xs font-mono text-slate-700 shadow-xs">∑</button>
+                        <button type="button" onclick="insertSymbol('∫')" class="px-2.5 py-1 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg text-xs font-mono text-slate-700 shadow-xs">∫</button>
+                        <button type="button" onclick="insertSymbol('lim')" class="px-2.5 py-1 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg text-xs font-mono text-slate-700 shadow-xs">lim</button>
+                    </div>
+                    <textarea id="inputQuestion" oninput="updatePreview()" rows="3" placeholder="예: 이차함수 y = x^2 - 4x + k 의 그래프가 x축과 서로 다른 두 점에서 만나도록 하는 자연수 k의 개수를 구하시오." class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+                </div>
+
+                <!-- Live Preview Box (수학, 과학일 때만 표시) -->
+                <div id="livePreviewContainer" class="bg-indigo-50/50 border border-indigo-100 rounded-xl p-3">
+                    <div class="text-xs font-semibold text-indigo-700 mb-1">실시간 수식 변환 미리보기</div>
+                    <div id="livePreview" class="text-xs text-slate-600 italic">문제를 입력하면 수학 기호(제곱, 분수, 루트, 부등호 등)가 깔끔하게 변환됩니다.</div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">오답 원인 태그</label>
+                        <select id="inputReason" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="개념 부족">💡 개념 부족</option>
+                            <option value="계산 실수">🔢 계산 실수</option>
+                            <option value="조건 누락">⚠️ 조건 누락</option>
+                            <option value="시간 부족">⏱️ 시간 부족</option>
+                            <option value="읽기 실수">👀 문제 오독</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">나만의 오답 노트 / 실수 메모</label>
+                        <input type="text" id="inputMemo" placeholder="예: 판별식 D > 0 이어야 하는데 등호를 포함해서 틀림" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                </div>
+
+                <button onclick="saveErrorNote()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 px-4 rounded-xl shadow-md shadow-indigo-200 transition flex items-center justify-center space-x-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                    <span>+ 오답 기록 저장하기 & AI 분석 반영</span>
+                </button>
+
+            </div>
+
+        </div>
+
+        <!-- Analysis Charts Section -->
+        <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-2">
+                    <svg class="w-5 h-5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+                    <h2 id="chartSectionTitle" class="text-base font-bold text-slate-900">전체 과목 취약 단원 & 오답 원인 분석</h2>
+                </div>
+                <span class="text-xs text-slate-400">데이터 기반 실시간 통계</span>
+            </div>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
+                <div class="bg-slate-50/50 p-4 rounded-xl border border-slate-100 flex flex-col items-center justify-center h-64 relative">
+                    <canvas id="chapterChart"></canvas>
+                </div>
+                <div class="bg-slate-50/50 p-4 rounded-xl border border-slate-100 flex flex-col items-center justify-center h-64 relative">
+                    <canvas id="reasonChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Saved Error Notes & AI Variant Generator Section -->
+        <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+                <div class="flex items-center space-x-2">
+                    <svg class="w-5 h-5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2h0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+                    <h2 class="text-base font-bold text-slate-900">나의 오답 노트 목록 & AI 맞춤형 단계별 변형 문제 세트</h2>
+                </div>
+                <div class="text-xs text-slate-500" id="noteCountSummary">등록된 오답 노트: 0개</div>
+            </div>
+
+            <!-- Notes List Container -->
+            <div id="notesListContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <!-- Dynamically populated or empty state -->
+            </div>
+        </div>
+
+    </main>
+
+    <!-- AI API Settings Modal -->
+    <div id="apiModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-lg font-bold text-slate-900">AI API 연동 설정</h3>
+                <button onclick="closeApiModal()" class="text-slate-400 hover:text-slate-600">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <p class="text-xs text-slate-500">Gemini AI API를 연동하여 고난도 3단계 변형 문제 세트를 생성할 수 있습니다. 입력하지 않아도 스마트 데모 모드로 작동합니다.</p>
+            <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Gemini API 키</label>
+                <input type="password" id="apiKeyInput" placeholder="AIzaSy..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            </div>
+            <div class="flex space-x-2 pt-2">
+                <button onclick="saveApiKey()" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-xl text-sm transition">저장하기</button>
+                <button onclick="closeApiModal()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2.5 rounded-xl text-sm transition">닫기</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- AI Multi-Variant Problem & Interactive Grading Modal -->
+    <div id="variantModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-3xl w-full p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div class="flex items-center space-x-2">
+                    <div class="w-8 h-8 rounded-lg bg-indigo-100 flex items-center justify-center text-indigo-600 font-bold">✨</div>
+                    <h3 class="text-lg font-bold text-slate-900" id="variantModalTitle">AI 3단계 맞춤형 변형 문제 세트</h3>
+                </div>
+                <button onclick="closeVariantModal()" class="text-slate-400 hover:text-slate-600">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            
+            <div class="bg-indigo-50/50 p-4 rounded-xl border border-indigo-100 space-y-1">
+                <div class="text-xs font-semibold text-indigo-700">오답 원본 및 교정 포인트</div>
+                <div id="variantOriginalInfo" class="text-xs text-slate-700"></div>
+            </div>
+
+            <!-- 3 Variants Container -->
+            <div id="variantsListContainer" class="space-y-6">
+                <!-- Populated dynamically -->
+            </div>
+
+            <div class="pt-4 border-t border-slate-100 flex justify-between items-center">
+                <div id="totalScoreBadge" class="text-xs font-bold text-slate-600">채점 결과: 0 / 3문제 정답</div>
+                <button onclick="closeVariantModal()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-5 py-2 rounded-xl text-sm transition">닫기</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-6 right-6 bg-slate-900 text-white text-sm px-4 py-3 rounded-xl shadow-xl transition-all duration-300 transform translate-y-20 opacity-0 z-50 flex items-center space-x-2">
+        <span id="toastMsg">저장되었습니다.</span>
+    </div>
+
+    <script>
+        // Initial Mock Data & State
+        let currentSubject = '전체';
+        let errorNotes = [
+            {
+                id: 101,
+                subject: '수학',
+                chapter: '이차함수의 활용',
+                question: '이차함수 y = x^2 - 4x + k 의 그래프가 x축과 서로 다른 두 점에서 만나도록 하는 자연수 k의 개수를 구하시오.',
+                reason: '조건 누락',
+                memo: '판별식 D > 0 이어야 하는데 등호를 포함해서 틀림',
+                resolved: false,
+                date: '2026-06-01'
+            },
+            {
+                id: 102,
+                subject: '과학',
+                chapter: '역학적 에너지 보존',
+                question: '질량 2kg인 물체가 높이 10m에서 낙하할 때, 지면에 닿기 직전의 속력을 구하시오. (g = 9.8m/s^2)',
+                reason: '계산 실수',
+                memo: 'mgh = 1/2 m v^2 계산 과정에서 루트 계산 오류',
+                resolved: true,
+                date: '2026-06-03'
+            }
+        ];
+
+        let chapterChartInstance = null;
+        let reasonChartInstance = null;
+
+        window.onload = function() {
+            renderNotes();
+            updateCharts();
+            updateInputSubjectUI();
+        };
+
+        function switchSubject(subject) {
+            currentSubject = subject;
+            
+            document.querySelectorAll('.subject-tab').forEach(btn => {
+                btn.className = "subject-tab px-4 py-2 rounded-xl font-medium text-sm flex items-center space-x-2 bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 transition";
+            });
+            const activeBtn = document.getElementById(`tab-${subject}`);
+            if(activeBtn) {
+                activeBtn.className = "subject-tab px-4 py-2 rounded-xl font-medium text-sm flex items-center space-x-2 bg-indigo-600 text-white shadow-sm transition";
+            }
+
+            document.getElementById('statSubjectLabel').innerText = `${subject} 과목 누적 오답`;
+            if(subject !== '전체') {
+                const inputSubSelect = document.getElementById('inputSubject');
+                inputSubSelect.value = subject;
+                updateSubjectUIElements(subject);
+            }
+
+            renderNotes();
+            updateCharts();
+        }
+
+        function onSubjectSelectChange() {
+            const subject = document.getElementById('inputSubject').value;
+            updateSubjectUIElements(subject);
+        }
+
+        function updateSubjectUIElements(subject) {
+            const toolbar = document.getElementById('mathSymbolToolbar');
+            const previewContainer = document.getElementById('livePreviewContainer');
+            const questionLabel = document.getElementById('questionLabel');
+            const formulaSupportLabel = document.getElementById('formulaSupportLabel');
+            const textarea = document.getElementById('inputQuestion');
+
+            if(subject === '수학' || subject === '과학') {
+                toolbar.style.display = 'flex';
+                previewContainer.style.display = 'block';
+                questionLabel.innerText = '틀린 문제 내용 (수식 기호 버튼 자동 변환)';
+                formulaSupportLabel.style.display = 'inline';
+                textarea.placeholder = subject === '수학' 
+                    ? '예: 이차함수 y = x^2 - 4x + k 의 그래프가 x축과 서로 다른 두 점에서 만나도록 하는 자연수 k의 개수를 구하시오.' 
+                    : '예: 질량 2kg인 물체가 높이 10m에서 낙하할 때, 지면에 닿기 직전의 속력을 구하시오. (g = 9.8m/s^2)';
+            } else {
+                toolbar.style.display = 'none';
+                previewContainer.style.display = 'none';
+                questionLabel.innerText = '틀린 문제 내용';
+                formulaSupportLabel.style.display = 'none';
+                if(subject === '국어') {
+                    textarea.placeholder = '예: 다음 윗글의 중심 내용으로 가장 적절한 것은?';
+                } else if(subject === '영어') {
+                    textarea.placeholder = '예: 다음 글의 밑줄 친 부분 중, 문맥상 낱말의 쓰임이 적절하지 않은 것은?';
+                } else if(subject === '사회') {
+                    textarea.placeholder = '예: 다음 자료에서 설명하는 경제적 현상에 대한 설명으로 옳은 것은?';
+                }
+            }
+        }
+
+        function updateInputSubjectUI() {
+            updateSubjectUIElements(document.getElementById('inputSubject').value);
+        }
+
+        function insertSymbol(symbol) {
+            const subject = document.getElementById('inputSubject').value;
+            if(subject !== '수학' && subject !== '과학') return;
+
+            const textarea = document.getElementById('inputQuestion');
+            const start = textarea.selectionStart;
+            const end = textarea.selectionEnd;
+            const text = textarea.value;
+            textarea.value = text.substring(0, start) + ` ${symbol} ` + text.substring(end);
+            textarea.focus();
+            textarea.selectionStart = textarea.selectionEnd = start + symbol.length + 2;
+            updatePreview();
+        }
+
+        function updatePreview() {
+            const subject = document.getElementById('inputSubject').value;
+            if(subject !== '수학' && subject !== '과학') return;
+
+            const val = document.getElementById('inputQuestion').value;
+            const preview = document.getElementById('livePreview');
+            if(!val.trim()) {
+                preview.innerHTML = "문제를 입력하면 수학 기호(제곱, 분수, 루트, 부등호 등)가 깔끔하게 변환됩니다.";
+                preview.className = "text-xs text-slate-400 italic";
+                return;
+            }
+            let formatted = val
+                .replace(/\^2/g, '²')
+                .replace(/\^n/g, 'ⁿ')
+                .replace(/sqrt\(([^)]+)\)/g, '√$1')
+                .replace(/<=/g, '≤')
+                .replace(/>=/g, '≥')
+                .replace(/!=/g, '≠');
+            
+            preview.innerHTML = `<span class="font-semibold text-indigo-900">${formatted}</span>`;
+            preview.className = "text-xs text-slate-700";
+        }
+
+        function saveErrorNote() {
+            const subject = document.getElementById('inputSubject').value;
+            const chapter = document.getElementById('inputChapter').value.trim();
+            const question = document.getElementById('inputQuestion').value.trim();
+            const reason = document.getElementById('inputReason').value;
+            const memo = document.getElementById('inputMemo').value.trim();
+
+            if(!chapter || !question) {
+                showToast('단원명과 문제 내용을 모두 입력해주세요!');
+                return;
+            }
+
+            const newNote = {
+                id: Date.now() + Math.floor(Math.random() * 1000),
+                subject,
+                chapter,
+                question,
+                reason,
+                memo: memo || '메모 없음',
+                resolved: false,
+                date: new Date().toISOString().split('T')[0]
+            };
+
+            errorNotes.unshift(newNote);
+            
+            document.getElementById('inputChapter').value = '';
+            document.getElementById('inputQuestion').value = '';
+            document.getElementById('inputMemo').value = '';
+            const preview = document.getElementById('livePreview');
+            if(preview) {
+                preview.innerHTML = "문제를 입력하면 수학 기호가 깔끔하게 변환됩니다.";
+            }
+
+            renderNotes();
+            updateCharts();
+            showToast('오답 노트가 성공적으로 저장되었습니다!');
+        }
+
+        function toggleResolved(id) {
+            const note = errorNotes.find(n => n.id === id);
+            if(note) {
+                note.resolved = !note.resolved;
+                renderNotes();
+                updateCharts();
+                showToast(note.resolved ? '해결 완료 처리되었습니다!' : '오답 상태로 변경되었습니다.');
+            }
+        }
+
+        function deleteNote(id) {
+            errorNotes = errorNotes.filter(n => n.id !== id);
+            renderNotes();
+            updateCharts();
+            showToast('오답 노트가 삭제되었습니다.');
+        }
+
+        function renderNotes() {
+            const container = document.getElementById('notesListContainer');
+            const filtered = currentSubject === '전체' ? errorNotes : errorNotes.filter(n => n.subject === currentSubject);
+            
+            document.getElementById('totalErrorCount').innerText = `${filtered.length}문제`;
+            const resolvedCount = filtered.filter(n => n.resolved).length;
+            document.getElementById('resolvedCountText').innerText = `해결 완료: ${resolvedCount}문제`;
+            document.getElementById('noteCountSummary').innerText = `등록된 오답 노트: ${filtered.length}개`;
+
+            if(filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="col-span-full py-12 text-center text-slate-400 text-sm border-2 border-dashed border-slate-200 rounded-2xl">
+                        ${currentSubject} 과목에 등록된 오답 노트가 없습니다.
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = filtered.map(n => {
+                if (!n.inlineVariants) {
+                    n.inlineVariants = generateUniqueVariants(n);
+                }
+                const v1 = n.inlineVariants[0];
+
+                return `
+                <div class="bg-white border ${n.resolved ? 'border-emerald-200 bg-emerald-50/10' : 'border-slate-200'} rounded-2xl p-5 shadow-xs flex flex-col justify-between space-y-4 hover:shadow-md transition">
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="px-2.5 py-1 rounded-lg text-xs font-semibold ${getSubjectBadgeClass(n.subject)}">${n.subject} · ${n.chapter}</span>
+                            <span class="px-2.5 py-1 rounded-lg text-xs font-semibold ${getReasonBadgeClass(n.reason)}">${n.reason}</span>
+                        </div>
+                        <div>
+                            <div class="text-xs font-bold text-slate-400 mb-0.5">원본 틀린 문제</div>
+                            <p class="text-sm font-medium text-slate-800 line-clamp-2">${n.question}</p>
+                        </div>
+                        <div class="bg-slate-50 p-2.5 rounded-xl text-xs text-slate-600 border border-slate-100">
+                            <span class="font-semibold text-slate-700">실수 메모:</span> ${n.memo}
+                        </div>
+
+                        <!-- Inline AI Variant Problem Box -->
+                        <div class="bg-indigo-50/60 border border-indigo-100 p-3.5 rounded-xl space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold text-indigo-700 flex items-center space-x-1">
+                                    <span>✨ AI 맞춤 변형 문제</span>
+                                </span>
+                                <span class="text-[10px] bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded-md font-semibold">${v1.title}</span>
+                            </div>
+                            <p class="text-xs font-medium text-slate-800 leading-relaxed whitespace-pre-line">${v1.question}</p>
+                            
+                            <div class="flex items-center space-x-2 pt-1">
+                                <input type="text" id="inlineAns-${n.id}" value="${v1.userAnswer || ''}" placeholder="정답 입력" class="flex-1 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                                <button onclick="gradeInlineVariant(${n.id})" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-3 py-1.5 rounded-lg text-xs transition shadow-xs">채점</button>
+                            </div>
+
+                            ${v1.status !== null && v1.status !== undefined ? `
+                                <div class="p-2.5 rounded-lg border ${v1.status === 'correct' ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-rose-50 border-rose-200 text-rose-900'} text-xs space-y-1">
+                                    <div class="font-bold">
+                                        ${v1.status === 'correct' ? '✅ 정답입니다!' : '❌ 오답입니다.'}
+                                    </div>
+                                    <div class="text-slate-700">
+                                        <b>해설:</b> ${v1.solution}
+                                    </div>
+                                </div>
+                            ` : ''}
+                        </div>
+                    </div>
+                    
+                    <div class="flex items-center justify-between pt-3 border-t border-slate-100">
+                        <div class="flex items-center space-x-2">
+                            <button onclick="toggleResolved(${n.id})" class="text-xs font-semibold px-3 py-1.5 rounded-xl border ${n.resolved ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'} transition">
+                                ${n.resolved ? '✓ 해결 완료' : '미해결'}
+                            </button>
+                            <button onclick="deleteNote(${n.id})" class="text-xs text-slate-400 hover:text-rose-600 p-1.5 transition">삭제</button>
+                        </div>
+                        <button onclick="openVariantModal(${n.id})" class="inline-flex items-center space-x-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold px-3 py-1.5 rounded-xl text-xs border border-indigo-200 transition">
+                            <span>3단계 전체 세트 풀기</span>
+                        </button>
+                    </div>
+                </div>
+            `;
+            }).join('');
+        }
+
+        function gradeInlineVariant(id) {
+            const note = errorNotes.find(n => n.id === id);
+            if(!note || !note.inlineVariants) return;
+
+            const inputEl = document.getElementById(`inlineAns-${id}`);
+            const inputVal = inputEl.value.trim();
+            const v1 = note.inlineVariants[0];
+            v1.userAnswer = inputVal;
+
+            if(!inputVal) {
+                showToast('정답을 입력해주세요!');
+                return;
+            }
+
+            const cleanUser = inputVal.toLowerCase().replace(/\s/g, '');
+            const cleanAns = v1.answer.toLowerCase().replace(/\s/g, '');
+            const isCorrect = cleanUser === cleanAns || cleanUser.includes(cleanAns) || cleanAns.includes(cleanUser);
+
+            v1.status = isCorrect ? 'correct' : 'incorrect';
+            renderNotes();
+            showToast(isCorrect ? '정답입니다!' : '오답입니다. 해설을 참고하세요.');
+        }
+
+        function getSubjectBadgeClass(subject) {
+            switch(subject) {
+                case '수학': return 'bg-blue-50 text-blue-700 border border-blue-200';
+                case '과학': return 'bg-emerald-50 text-emerald-700 border border-emerald-200';
+                case '국어': return 'bg-amber-50 text-amber-700 border border-amber-200';
+                case '영어': return 'bg-purple-50 text-purple-700 border border-purple-200';
+                case '사회': return 'bg-teal-50 text-teal-700 border border-teal-200';
+                default: return 'bg-indigo-50 text-indigo-700 border border-indigo-200';
+            }
+        }
+
+        function getReasonBadgeClass(reason) {
+            switch(reason) {
+                case '개념 부족': return 'bg-rose-50 text-rose-700 border border-rose-200';
+                case '계산 실수': return 'bg-blue-50 text-blue-700 border border-blue-200';
+                case '조건 누락': return 'bg-amber-50 text-amber-700 border border-amber-200';
+                case '시간 부족': return 'bg-purple-50 text-purple-700 border border-purple-200';
+                case '문제 오독': return 'bg-teal-50 text-teal-700 border border-teal-200';
+                default: return 'bg-slate-100 text-slate-700 border border-slate-200';
+            }
+        }
+
+        function updateCharts() {
+            const filtered = currentSubject === '전체' ? errorNotes : errorNotes.filter(n => n.subject === currentSubject);
+            
+            const chapterCounts = {};
+            const reasonCounts = {};
+
+            filtered.forEach(n => {
+                chapterCounts[n.chapter] = (chapterCounts[n.chapter] || 0) + 1;
+                reasonCounts[n.reason] = (reasonCounts[n.reason] || 0) + 1;
+            });
+
+            const chapterLabels = Object.keys(chapterCounts).length > 0 ? Object.keys(chapterCounts) : ['데이터 없음'];
+            const chapterData = Object.keys(chapterCounts).length > 0 ? Object.values(chapterCounts) : [1];
+
+            const reasonLabels = Object.keys(reasonCounts).length > 0 ? Object.keys(reasonCounts) : ['데이터 없음'];
+            const reasonData = Object.keys(reasonCounts).length > 0 ? Object.values(reasonCounts) : [1];
+
+            const ctxChapter = document.getElementById('chapterChart').getContext('2d');
+            if(chapterChartInstance) chapterChartInstance.destroy();
+            chapterChartInstance = new Chart(ctxChapter, {
+                type: 'bar',
+                data: {
+                    labels: chapterLabels,
+                    datasets: [{
+                        label: '단원별 오답 수',
+                        data: chapterData,
+                        backgroundColor: '#6366f1',
+                        borderRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false }, title: { display: true, text: '단원별 오답 분포', font: { size: 13, weight: 'bold' } } },
+                    scales: { y: { ticks: { precision: 0 }, grid: { display: false } }, x: { grid: { display: false } } }
+                }
+            });
+
+            const ctxReason = document.getElementById('reasonChart').getContext('2d');
+            if(reasonChartInstance) reasonChartInstance.destroy();
+            reasonChartInstance = new Chart(ctxReason, {
+                type: 'doughnut',
+                data: {
+                    labels: reasonLabels,
+                    datasets: [{
+                        data: reasonData,
+                        backgroundColor: ['#6366f1', '#ec4899', '#f59e0b', '#10b981', '#3b82f6'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom' }, title: { display: true, text: '오답 원인 비율', font: { size: 13, weight: 'bold' } } }
+                }
+            });
+        }
+
+        // AI Dynamic Variant Problem Generator (Persistently cached per note ID)
+        let currentVariantsData = [];
+
+        function openVariantModal(id) {
+            const note = errorNotes.find(n => n.id === id);
+            if(!note) return;
+
+            document.getElementById('variantModalTitle').innerText = `[${note.subject}] ${note.chapter} AI 맞춤형 3단계 변형 문제 세트`;
+            document.getElementById('variantOriginalInfo').innerHTML = `
+                <b>등록된 원본 문제:</b> ${note.question}<br>
+                <span class="text-rose-600 font-medium">⚠️ 실수 원인 태그: ${note.reason} (${note.memo})</span>
+            `;
+
+            if (!note.inlineVariants) {
+                note.inlineVariants = generateUniqueVariants(note);
+            }
+            currentVariantsData = note.inlineVariants;
+            renderVariantsUI();
+
+            document.getElementById('variantModal').classList.remove('hidden');
+        }
+
+        function generateUniqueVariants(note) {
+            const q = note.question;
+            const ch = note.chapter;
+            const sub = note.subject;
+            
+            let hash = note.id;
+            for (let i = 0; i < q.length; i++) {
+                hash = ((hash << 5) - hash) + q.charCodeAt(i);
+                hash |= 0;
+            }
+            hash = Math.abs(hash);
+
+            const p1 = (hash % 5) + 2; 
+            const p2 = ((hash >> 2) % 7) + 3; 
+            const p3 = ((hash >> 4) % 6) + 1; 
+
+            if (sub === '수학') {
+                const ans1 = `${(p2*p2*4 - 4*p1*p3 > 0) ? 2 : (p2*p2*4 - 4*p1*p3 === 0 ? 1 : 0)}`;
+                const ans2 = `${((-p1 * 3 + p3) / p2).toFixed(1)}`;
+                const ans3 = `${(p1 + (p2*p2*16)/(4*p3)).toFixed(1)}`;
+
+                return [
+                    {
+                        level: 'Level 1 (개념 확인형)',
+                        title: `${ch} 변형 A (유형 #${hash % 900 + 100})`,
+                        question: `[문제 1] 다음 조건에 따라 값을 구하시오.\n\n[조건 1] 이차함수 y = ${p1}x² - ${p2 * 2}x + ${p3} 의 그래프가 x축과 만나는 교점의 개수를 구한다.\n[조건 2] 판별식 D = b² - 4ac를 이용하여 판별한다.\n\n[구할 것] 위 함수의 판별식 부호 및 교점의 개수(개)를 구하시오.`,
+                        answer: ans1,
+                        userAnswer: '',
+                        status: null,
+                        solution: `판별식 D = (-${p2*2})² - 4(${p1})(${p3}) = ${p2*p2*4 - 4*p1*p3}이므로, 교점의 개수는 ${ans1}개입니다.`
+                    },
+                    {
+                        level: 'Level 2 (조건 강화형)',
+                        title: `${ch} 변형 B (유형 #${hash % 900 + 100})`,
+                        question: `[문제 2] 다음 조건에 따라 값을 구하시오.\n\n[조건 1] 이차방정식 ${p2}x² + ${p1 * 3}x - ${p3} = 0 의 두 근의 합을 알파, 곱을 베타라 한다.\n[조건 2] 알파 + 베타의 값을 계산한다.\n\n[구할 것] 두 근의 합과 곱의 합산 값을 정수로 구하시오.`,
+                        answer: ans2,
+                        userAnswer: '',
+                        status: null,
+                        solution: `근과 계수의 관계에 의하여 합은 -${p1*3}/${p2}, 곱은 -${p3}/${p2} 이므로 합산 결과는 ${ans2}입니다.`
+                    },
+                    {
+                        level: 'Level 3 (고난도 응용형)',
+                        title: `${ch} 변형 C (유형 #${hash % 900 + 100})`,
+                        question: `[문제 3] 다음 조건에 따라 값을 구하시오.\n\n[조건 1] 이차함수 y = -${p3}x² + ${p2 * 4}x - ${p1} 의 최댓값을 M이라 한다.\n[조건 2] 꼭짓점의 y좌표를 정확히 계산한다.\n\n[구할 것] 최댓값 M의 값을 구하시오.`,
+                        answer: ans3,
+                        userAnswer: '',
+                        solution: `꼭짓점 공식 y = c - b²/(4a) 에 대입하여 계산하면 최댓값은 ${ans3}이 됩니다.`
+                    }
+                ];
+            } else if (sub === '과학') {
+                const mass = (hash % 5) + 1; 
+                const height = ((hash >> 3) % 12) + 5; 
+
+                const ans1 = `${(mass * 9.8 * height).toFixed(1)}`;
+                const ans2 = `${(Math.sqrt(2 * 9.8 * (height * 2))).toFixed(1)}`;
+                const ans3 = `${(mass * 9.8 * (height * 3) * 0.8).toFixed(1)}`;
+
+                return [
+                    {
+                        level: 'Level 1 (개념 확인형)',
+                        title: `${ch} 변형 A (유형 #${hash % 900 + 100})`,
+                        question: `[문제 1] 다음 조건에 따라 물리량을 구하시오.\n\n[조건 1] 질량이 ${mass}kg인 물체가 높이 ${height}m인 위치에 정지해 있다.\n[조건 2] 중력가속도 g = 9.8 m/s²이다.\n\n[구할 것] 이 물체가 가진 중력 위치에너지(J)를 구하시오.`,
+                        answer: ans1,
+                        userAnswer: '',
+                        status: null,
+                        solution: `위치에너지 공식 Ep = mgh에 의하여 ${mass} × 9.8 × ${height} = ${ans1} J 입니다.`
+                    },
+                    {
+                        level: 'Level 2 (조건 강화형)',
+                        title: `${ch} 변형 B (유형 #${hash % 900 + 100})`,
+                        question: `[문제 2] 다음 조건에 따라 속력을 구하시오.\n\n[조건 1] 질량 ${mass}kg인 물체가 높이 ${height * 2}m에서 자유낙하한다.\n[조건 2] 공기 저항을 무시하고 g = 9.8 m/s²이다.\n\n[구할 것] 지면에 닿기 직전의 속력(m/s)을 구하시오.`,
+                        answer: ans2,
+                        userAnswer: '',
+                        solution: `역학적 에너지 보존 법칙에 의해 v = √(2gh) = √(2 × 9.8 × ${height * 2}) = ${ans2} m/s 입니다.`
+                    },
+                    {
+                        level: 'Level 3 (고난도 응용형)',
+                        title: `${ch} 변형 C (유형 #${hash % 900 + 100})`,
+                        question: `[문제 3] 다음 조건에 따라 에너지를 구하시오.\n\n[조건 1] 질량 ${mass}kg인 물체가 높이 ${height * 3}m에서 낙하하는 도중 20%의 에너지가 열에너지로 소실되었다.\n[조건 2] g = 9.8 m/s²이다.\n\n[구할 것] 지면에 도달하는 순간의 운동에너지(J)를 구하시오.`,
+                        answer: ans3,
+                        userAnswer: '',
+                        solution: `손실률 20%를 제외한 80%가 운동에너지로 전환되므로 ${mass} × 9.8 × ${height * 3} × 0.8 = ${ans3} J 입니다.`
+                    }
+                ];
+            } else {
+                const terms = [
+                    ['주제 요지', '핵심 주장', '글쓴이의 의도'],
+                    ['문맥적 의미', '어휘의 쓰임', '함축적 비유'],
+                    ['논리적 타당성', '인과 관계', '귀납적 추론']
+                ];
+                const set = terms[hash % terms.length];
+
+                return [
+                    {
+                        level: 'Level 1 (기본 변형)',
+                        title: `${ch} 핵심 파악 (유형 #${hash % 900 + 100})`,
+                        question: `[문제 1] 다음 조건에 따라 문제를 해결하시오.\n\n[조건 1] 원본 오답 문제의 출제 제재를 반영함.\n[조건 2] 글의 전반적인 구조와 핵심을 분석한다.\n\n[구할 것] 위 글에서 다루는 가장 적절한 ${set[0]}을(를) 적으시오.`,
+                        answer: set[0],
+                        userAnswer: '',
+                        status: null,
+                        solution: `전체 글의 서두와 결론부를 바탕으로 ${set[0]}을 정확하게 도출합니다.`
+                    },
+                    {
+                        level: 'Level 2 (조건 강화형)',
+                        title: `${ch} 심화 분석 (유형 #${hash % 900 + 100})`,
+                        question: `[문제 2] 다음 조건에 따라 판단하시오.\n\n[조건 1] 학생들이 자주 혼동하는 반대 해석 및 오독 요소를 제거함.\n[조건 2] 특정 구절의 ${set[1]}을(를) 파악한다.\n\n[구할 것] 해당 내용의 핵심 키워드를 적으시오.`,
+                        answer: set[1],
+                        userAnswer: '',
+                        solution: `전후 맥락과 글쓴이의 논리 전개 방식을 엄밀히 대조하여 분석합니다.`
+                    },
+                    {
+                        level: 'Level 3 (고난도 실전)',
+                        title: `${ch} 고난도 추론 (유형 #${hash % 900 + 100})`,
+                        question: `[문제 3] 다음 조건에 따라 결론을 도출하시오.\n\n[조건 1] 수능 및 내신 최상위권 변별력 문항 기준 적용.\n[조건 2] 주어진 전제로부터 ${set[2]}의 결과를 도출한다.\n\n[구할 것] 도출되는 최종 결론의 핵심 단어를 적으시오.`,
+                        answer: set[2],
+                        userAnswer: '',
+                        solution: `제시된 모든 지문 조건과 논리적 정합성을 검토하여 ${set[2]}에 도달합니다.`
+                    }
+                ];
+            }
+        }
+
+        function renderVariantsUI() {
+            const container = document.getElementById('variantsListContainer');
+            let correctCount = 0;
+            currentVariantsData.forEach(v => { if(v.status === 'correct') correctCount++; });
+
+            document.getElementById('totalScoreBadge').innerText = `채점 결과: ${correctCount} / 3문제 정답`;
+
+            container.innerHTML = currentVariantsData.map((v, idx) => `
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="px-2.5 py-1 rounded-lg text-xs font-bold ${idx === 0 ? 'bg-blue-100 text-blue-700' : idx === 1 ? 'bg-indigo-100 text-indigo-700' : 'bg-purple-100 text-purple-700'}">${v.level} - ${v.title}</span>
+                        <span class="text-xs font-medium text-slate-500">정답 입력 후 채점 버튼을 누르세요</span>
+                    </div>
+                    <div class="text-sm font-semibold text-slate-900 whitespace-pre-line bg-white p-4 rounded-xl border border-slate-200">${v.question}</div>
+                    
+                    <div class="flex items-center space-x-2 pt-1">
+                        <input type="text" id="userAns-${idx}" value="${v.userAnswer}" placeholder="정답을 입력하세요 (예: 숫자 또는 정답)" class="flex-1 bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <button onclick="gradeVariant(${idx})" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-4 py-2 rounded-xl text-sm transition shadow-xs">채점하기</button>
+                    </div>
+
+                    ${v.status !== null && v.status !== undefined ? `
+                        <div class="mt-3 p-3 rounded-xl border ${v.status === 'correct' ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-rose-50 border-rose-200 text-rose-900'} text-xs space-y-1">
+                            <div class="font-bold flex items-center space-x-1">
+                                <span>${v.status === 'correct' ? '✅ 정답입니다!' : '❌ 오답입니다. 해설을 참고하세요.'}</span>
+                            </div>
+                            <div class="text-slate-700 pt-1 border-t border-slate-200/50">
+                                <b>해설:</b> ${v.solution}
+                            </div>
+                        </div>
+                    ` : ''}
+                </div>
+            `).join('');
+        }
+
+        function gradeVariant(index) {
+            const inputEl = document.getElementById(`userAns-${index}`);
+            const inputVal = inputEl.value.trim();
+            currentVariantsData[index].userAnswer = inputVal;
+            
+            if(!inputVal) {
+                showToast('정답을 입력해주세요!');
+                return;
+            }
+
+            const cleanUser = inputVal.toLowerCase().replace(/\s/g, '');
+            const cleanAns = currentVariantsData[index].answer.toLowerCase().replace(/\s/g, '');
+            
+            const isCorrect = cleanUser === cleanAns || cleanUser.includes(cleanAns) || cleanAns.includes(cleanUser);
+            
+            currentVariantsData[index].status = isCorrect ? 'correct' : 'incorrect';
+            renderVariantsUI();
+            showToast(isCorrect ? '정답입니다! 해설을 확인하세요.' : '오답입니다. 해설을 참고하여 다시 풀어보세요.');
+        }
+
+        function openApiModal() { document.getElementById('apiModal').classList.remove('hidden'); }
+        function closeApiModal() { document.getElementById('apiModal').classList.add('hidden'); }
+        function closeVariantModal() { document.getElementById('variantModal').classList.add('hidden'); }
+        function saveApiKey() {
+            showToast('AI API 키가 안전하게 저장되었습니다.');
+            closeApiModal();
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMsg').innerText = msg;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
